@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PYCNOGONIDA.IO — Multi-Proboscis Endless Evolution & Invasion</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #031520;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #ecfeff;
+    }
+    canvas#game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+    .glass-panel {
+      background: rgba(5, 22, 34, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(103, 232, 249, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .speed-btn.active {
+      background: linear-gradient(135deg, #22d3ee 0%, #34d399 100%);
+      color: #031520;
+      border-color: #a5f3fc;
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.55);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Top HUD Bar -->
+  <div id="hud" class="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-3 p-3 sm:p-4">
+    <!-- Left: Zone, Distance & Level Card -->
+    <div class="glass-panel pointer-events-auto rounded-2xl px-4 py-3 min-w-[235px] sm:min-w-[270px]">
+      <div class="flex items-center justify-between gap-2">
+        <span id="zone-badge" class="rounded-full bg-cyan-400/20 border border-cyan-300/40 px-2.5 py-0.5 text-[11px] font-extrabold tracking-widest uppercase text-cyan-200">
+          ABYSSAL TRENCH
+        </span>
+        <span id="lvl-badge" class="text-xs font-extrabold text-emerald-300 tabular-nums">LVL 1</span>
+      </div>
+
+      <div class="mt-2 flex items-baseline justify-between">
+        <span class="text-[11px] uppercase tracking-wider text-slate-300">Invasion Advance</span>
+        <span id="dist-readout" class="text-lg font-black text-white tabular-nums">0 m</span>
+      </div>
+
+      <!-- Zone Progress Milestone Bar -->
+      <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-900/90 border border-white/10">
+        <div id="zone-progress-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-cyan-400 via-teal-300 to-amber-300 transition-all duration-150"></div>
+      </div>
+      <div id="zone-next-label" class="mt-1 flex justify-between text-[10px] text-slate-400 tabular-nums">
+        <span>Next: Beach Invasion</span>
+        <span>500 m</span>
+      </div>
+
+      <div class="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-white/10 pt-2 text-center text-[11px] tabular-nums">
+        <div class="rounded-lg bg-white/5 px-1.5 py-1">
+          <div class="text-[9px] uppercase text-slate-400">Proboscises</div>
+          <div id="stat-prob" class="font-extrabold text-cyan-300">2</div>
+        </div>
+        <div class="rounded-lg bg-white/5 px-1.5 py-1">
+          <div class="text-[9px] uppercase text-slate-400">Legs</div>
+          <div id="stat-legs" class="font-extrabold text-emerald-300">8</div>
+        </div>
+        <div class="rounded-lg bg-white/5 px-1.5 py-1">
+          <div class="text-[9px] uppercase text-slate-400">Eaten</div>
+          <div id="stat-eaten" class="font-extrabold text-amber-300">0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: XP Bar & Evolution Callout -->
+    <div class="glass-panel pointer-events-auto flex-1 max-w-md rounded-2xl px-4 py-3">
+      <div class="flex items-center justify-between text-xs font-bold">
+        <span class="uppercase tracking-wider text-emerald-300">Experience (XP)</span>
+        <span id="xp-readout" class="text-white tabular-nums">0 / 100 XP</span>
+      </div>
+      <div class="mt-1.5 h-3.5 w-full overflow-hidden rounded-full bg-slate-950/90 border border-emerald-400/25 p-0.5">
+        <div id="xp-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-400 via-cyan-300 to-amber-300 shadow-[0_0_14px_rgba(52,211,153,0.65)] transition-all duration-100"></div>
+      </div>
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+        <span id="active-latch-label" class="font-semibold text-cyan-200 tabular-nums">Latched: 0 / 2 Proboscises</span>
+        <span id="combo-label" class="font-extrabold text-amber-300 tabular-nums">Streak ×1.0</span>
+      </div>
+    </div>
+
+    <!-- Right: Speed Multiplier Controls (1x, 3x, 5x, 10x) + Audio & Auto Toggle -->
+    <div class="glass-panel pointer-events-auto flex flex-col gap-2 rounded-2xl px-3.5 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[10px] font-extrabold uppercase tracking-widest text-cyan-200">Sim Speed</span>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-auto" type="button" class="rounded-lg border border-emerald-400/40 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-400/25 transition">
+            AUTO: ON [T]
+          </button>
+          <button id="btn-sound" type="button" class="rounded-lg border border-cyan-400/40 bg-cyan-400/15 px-2 py-0.5 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/25 transition">
+            SFX: ON [M]
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="Simulation speed multiplier">
+        <button data-speed="1" type="button" class="speed-btn active rounded-xl border border-cyan-300/30 bg-slate-900/80 px-2.5 py-1.5 text-xs font-black text-slate-200 transition hover:border-cyan-300">
+          1x
+        </button>
+        <button data-speed="3" type="button" class="speed-btn rounded-xl border border-cyan-300/30 bg-slate-900/80 px-2.5 py-1.5 text-xs font-black text-slate-200 transition hover:border-cyan-300">
+          3x
+        </button>
+        <button data-speed="5" type="button" class="speed-btn rounded-xl border border-cyan-300/30 bg-slate-900/80 px-2.5 py-1.5 text-xs font-black text-slate-200 transition hover:border-cyan-300">
+          5x
+        </button>
+        <button data-speed="10" type="button" class="speed-btn rounded-xl border border-cyan-300/30 bg-slate-900/80 px-2.5 py-1.5 text-xs font-black text-slate-200 transition hover:border-cyan-300">
+          10x
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Compact Controls Hint -->
+  <div class="pointer-events-none fixed inset-x-0 bottom-3 z-20 flex justify-center px-3">
+    <div class="glass-panel rounded-full px-4 py-1.5 text-[11px] text-slate-200 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
+      <span><strong class="text-cyan-300">WASD / Arrows</strong> or <strong class="text-cyan-300">Drag/Move</strong>: Scuttle &amp; Advance</span>
+      <span class="text-white/25">•</span>
+      <span><strong class="text-emerald-300">Multi-Proboscis</strong> automatically latches nearby prey within range</span>
+      <span class="text-white/25">•</span>
+      <span><strong class="text-amber-300">Space</strong>: Surge Dash</span>
+    </div>
+  </div>
+
+  <!-- Start Overlay -->
+  <div id="start-overlay" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
+    <div class="glass-panel max-w-lg w-full rounded-3xl p-6 sm:p-8 text-center">
+      <div class="inline-block rounded-full border border-cyan-300/35 bg-cyan-400/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-cyan-200">
+        Endless Multi-Proboscis XP Game
+      </div>
+      <h1 class="mt-3 text-3xl sm:text-4xl font-black tracking-tight text-white">
+        PYCNOGONIDA<span class="text-cyan-300">.IO</span>
+      </h1>
+      <p class="mt-2.5 text-sm leading-relaxed text-slate-300">
+        Grow multiple siphoning proboscises to latch onto <strong class="text-white">several prey at once</strong>, level up with explosive evolution shockwaves, and push your invasion from the <strong class="text-cyan-300">Abyss</strong> onto <strong class="text-amber-300">Beaches (500m)</strong>, into <strong class="text-rose-300">Cities (1500m)</strong>, and past towering <strong class="text-purple-300">Skyscrapers</strong> forever.
+      </p>
+
+      <div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-left text-xs">
+        <div class="rounded-xl bg-white/5 border border-white/10 p-2.5">
+          <div class="font-extrabold text-cyan-300">0m+ Abyss</div>
+          <div class="text-[11px] text-slate-400">Plankton, Dart Fish, Jellies, Shell Crabs</div>
+        </div>
+        <div class="rounded-xl bg-white/5 border border-white/10 p-2.5">
+          <div class="font-extrabold text-amber-300">500m+ Beach</div>
+          <div class="text-[11px] text-slate-400">Sand Hoppers, Shore Crabs, Coastal Skimmers</div>
+        </div>
+        <div class="rounded-xl bg-white/5 border border-white/10 p-2.5">
+          <div class="font-extrabold text-rose-300">1500m+ City</div>
+          <div class="text-[11px] text-slate-400">Street Bots, Patrol Drones, Armored Cabs</div>
+        </div>
+        <div class="rounded-xl bg-white/5 border border-white/10 p-2.5">
+          <div class="font-extrabold text-purple-300">2800m+ Towers</div>
+          <div class="text-[11px] text-slate-400">Sky Blimps, Spire Turrets, Mega Titans</div>
+        </div>
+      </div>
+
+      <button id="btn-start" type="button" class="mt-6 w-full rounded-2xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-300 px-6 py-3.5 text-sm font-black uppercase tracking-widest text-slate-950 shadow-[0_10px_30px_rgba(52,211,153,0.4)] hover:brightness-110 active:scale-[0.99] transition cursor-pointer">
+        BEGIN ENDLESS INVASION
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // =======================================================================
+      // 1. WEB AUDIO SYNTHESIZER (Siphon hum, crunch, evolution fanfare, dash)
+      // =======================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+          this.lastSiphonTime = 0;
+        }
+
+        ensureContext() {
+          if (!this.enabled) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        toggle() {
+          this.enabled = !this.enabled;
+          if (this.enabled) this.ensureContext();
+          return this.enabled;
+        }
+
+        playSiphonTick(latchCount = 1, combo = 1) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          if (now - this.lastSiphonTime < 0.085) return;
+          this.lastSiphonTime = now;
+
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            const baseFreq = 160 + Math.min(8, latchCount) * 32 + Math.min(12, combo) * 10;
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.38, now + 0.065);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.045, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.07);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.075);
+          } catch (_) {}
+        }
+
+        playConsumePop(xpValue = 20) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const f0 = 240 + Math.min(420, xpValue * 4);
+            osc.frequency.setValueAtTime(f0, now);
+            osc.frequency.exponentialRampToValueAtTime(f0 * 1.85, now + 0.11);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.09, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.13);
+          } catch (_) {}
+        }
+
+        playEvolutionBurst(level = 2) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const chord = [130.81, 196.0, 261.63, 329.63, 392.0 + Math.min(220, level * 12)];
+            chord.forEach((freq, idx) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+              const start = now + idx * 0.045;
+              osc.frequency.setValueAtTime(freq, start);
+              osc.frequency.exponentialRampToValueAtTime(freq * 1.12, start + 0.42);
+
+              gain.gain.setValueAtTime(0.001, start);
+              gain.gain.linearRampToValueAtTime(idx === 0 ? 0.08 : 0.055, start + 0.03);
+              gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.45);
+
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(start);
+              osc.stop(start + 0.46);
+            });
+          } catch (_) {}
+        }
+
+        playZoneInvasion(zoneName) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const freqs = zoneName === 'BEACH' ? [196, 293.66, 392] : zoneName === 'CITY' ? [220, 330, 440, 554.37] : [261.63, 392, 523.25, 659.25];
+            freqs.forEach((f, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              const t0 = now + i * 0.07;
+              osc.frequency.setValueAtTime(f, t0);
+              gain.gain.setValueAtTime(0.001, t0);
+              gain.gain.linearRampToValueAtTime(0.075, t0 + 0.03);
+              gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.55);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(t0);
+              osc.stop(t0 + 0.56);
+            });
+          } catch (_) {}
+        }
+
+        playDash() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(120, now);
+            osc.frequency.exponentialRampToValueAtTime(340, now + 0.14);
+            osc.frequency.exponentialRampToValueAtTime(85, now + 0.28);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.11, now + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.29);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+          } catch (_) {}
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // =======================================================================
+      // 2. CANVAS SETUP, ZONES & PREY CATALOG
+      // =======================================================================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+
+      let width = (canvas.width = window.innerWidth);
+      let height = (canvas.height = window.innerHeight);
+
+      window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      const ZONES = [
+        {
+          id: 'ABYSS',
+          badge: 'ABYSSAL TRENCH',
+          minDist: 0,
+          nextDist: 500,
+          nextLabel: 'Next: Beach Invasion',
+          topColor: '#031724',
+          midColor: '#062c40',
+          botColor: '#0a3d52',
+          accent: '#22d3ee',
+          preyTypes: ['plankton', 'dart_fish', 'jelly', 'shell_crab']
+        },
+        {
+          id: 'BEACH',
+          badge: 'SUNLIT BEACH INVASION',
+          minDist: 500,
+          nextDist: 1500,
+          nextLabel: 'Next: City Invasion',
+          topColor: '#1b6ca8',
+          midColor: '#58b8d6',
+          botColor: '#e6c280',
+          accent: '#fbbf24',
+          preyTypes: ['shell_crab', 'sand_hopper', 'shore_skimmer', 'jelly', 'dart_fish']
+        },
+        {
+          id: 'CITY',
+          badge: 'METROPOLIS INVASION',
+          minDist: 1500,
+          nextDist: 2800,
+          nextLabel: 'Next: Skyscraper Invasion',
+          topColor: '#1e1b4b',
+          midColor: '#312e81',
+          botColor: '#27272a',
+          accent: '#fb7185',
+          preyTypes: ['street_bot', 'patrol_drone', 'armored_cab', 'sand_hopper', 'shore_skimmer']
+        },
+        {
+          id: 'SKYSCRAPERS',
+          badge: 'SKYSCRAPER CITADEL',
+          minDist: 2800,
+          nextDist: null,
+          nextLabel: 'Endless Skyscraper Ascent',
+          topColor: '#17122b',
+          midColor: '#2e1a47',
+          botColor: '#18181b',
+          accent: '#c084fc',
+          preyTypes: ['sky_blimp', 'spire_turret', 'mega_titan', 'patrol_drone', 'armored_cab']
+        }
+      ];
+
+      const PREY_SPECS = {
+        plankton: { label: 'Plankton Cluster', radius: 9, hp: 16, xp: 12, speed: 45, color: '#67e8f9', ring: '#22d3ee' },
+        dart_fish: { label: 'Dart Fish', radius: 14, hp: 28, xp: 24, speed: 135, color: '#38bdf8', ring: '#0284c7' },
+        jelly: { label: 'Glowing Jelly', radius: 18, hp: 38, xp: 34, speed: 55, color: '#f472b6', ring: '#db2777' },
+        shell_crab: { label: 'Armored Crab', radius: 20, hp: 56, xp: 48, speed: 78, color: '#fb923c', ring: '#ea580c' },
+        sand_hopper: { label: 'Beach Hopper', radius: 16, hp: 42, xp: 38, speed: 155, color: '#fde047', ring: '#ca8a04' },
+        shore_skimmer: { label: 'Shore Skimmer', radius: 21, hp: 64, xp: 56, speed: 170, color: '#4ade80', ring: '#16a34a' },
+        street_bot: { label: 'Street Bot', radius: 20, hp: 78, xp: 70, speed: 120, color: '#f87171', ring: '#dc2626' },
+        patrol_drone: { label: 'Patrol Drone', radius: 18, hp: 72, xp: 68, speed: 185, color: '#38bdf8', ring: '#2563eb' },
+        armored_cab: { label: 'Armored Cruiser', radius: 26, hp: 125, xp: 110, speed: 140, color: '#facc15', ring: '#d97706' },
+        sky_blimp: { label: 'Sky Blimp', radius: 28, hp: 150, xp: 135, speed: 95, color: '#e879f9', ring: '#a21caf' },
+        spire_turret: { label: 'Spire Turret', radius: 24, hp: 135, xp: 125, speed: 65, color: '#fb7185', ring: '#be123c' },
+        mega_titan: { label: 'Sky Titan', radius: 35, hp: 240, xp: 220, speed: 105, color: '#a78bfa', ring: '#7c3aed' }
+      };
+
+      function getZoneForDistance(dist) {
+        let current = ZONES[0];
+        for (const z of ZONES) {
+          if (dist >= z.minDist) current = z;
+        }
+        return current;
+      }
+
+      // =======================================================================
+      // 3. GAME STATE, PLAYER CREATURE, MULTI-PROBOSCIS, PREY & EFFECTS
+      // =======================================================================
+      const state = {
+        started: false,
+        simSpeed: 1,
+        autoPilot: true,
+        distance: 0,
+        eatenCount: 0,
+        combo: 1.0,
+        comboTimer: 0,
+        shakeTime: 0,
+        shakeMagnitude: 0,
+        flashAlpha: 0,
+        flashColor: '#58ff9c',
+        currentZoneId: 'ABYSS',
+        spawnTimer: 0
+      };
+
+      const player = {
+        x: width * 0.36,
+        y: height * 0.55,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        level: 1,
+        xp: 0,
+        xpToNext: 100,
+        proboscisCount: 2,
+        legCount: 8,
+        scale: 1.0,
+        targetScale: 1.0,
+        siphonRange: 175,
+        siphonPower: 46,
+        dashCooldown: 0,
+        stridePhase: 0,
+        latches: [] // { prey, tipX, tipY, angleOffset }
+      };
+
+      const preyEntities = [];
+      const shockwaves = [];
+      const particles = [];
+      const floatingTexts = [];
+      const bgProps = [];
+
+      function seedBackgroundProps() {
+        bgProps.length = 0;
+        for (let i = 0; i < 34; i++) {
+          bgProps.push({
+            x: Math.random() * 1600,
+            y: Math.random() * 900,
+            size: 28 + Math.random() * 95,
+            kind: i % 3
+          });
+        }
+      }
+      seedBackgroundProps();
+
+      function computeXpRequirement(lvl) {
+        return Math.round(100 * Math.pow(1.24, lvl - 1));
+      }
+
+      function spawnParticle(x, y, vx, vy, color, size = 4, life = 0.65) {
+        particles.push({ x, y, vx, vy, color, size, life, maxLife: life });
+      }
+
+      function spawnShockwave(x, y, maxRadius, color, lineWidth = 5) {
+        shockwaves.push({ x, y, radius: 10, maxRadius, color, lineWidth, life: 0.65, maxLife: 0.65 });
+      }
+
+      function spawnFloatingText(x, y, text, color = '#58ff9c', scale = 1.0) {
+        floatingTexts.push({ x, y, vy: -48, text, color, scale, life: 1.15, maxLife: 1.15 });
+      }
+
+      function triggerEvolutionExplosion(isMajor = false) {
+        sound.playEvolutionBurst(player.level);
+        state.shakeTime = isMajor ? 0.55 : 0.36;
+        state.shakeMagnitude = isMajor ? 18 : 11;
+        state.flashAlpha = isMajor ? 0.42 : 0.24;
+        state.flashColor = isMajor ? '#fde047' : '#34d399';
+
+        spawnShockwave(player.x, player.y, isMajor ? 340 : 210, '#34d399', isMajor ? 8 : 5);
+        spawnShockwave(player.x, player.y, isMajor ? 240 : 140, '#22d3ee', 4);
+
+        const count = isMajor ? 75 : 42;
+        const palette = ['#34d399', '#22d3ee', '#fde047', '#f472b6', '#c084fc'];
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + Math.random() * 0.2;
+          const spd = (isMajor ? 90 : 55) + Math.random() * (isMajor ? 280 : 170);
+          spawnParticle(
+            player.x,
+            player.y,
+            Math.cos(ang) * spd,
+            Math.sin(ang) * spd,
+            palette[i % palette.length],
+            3 + Math.random() * 5,
+            0.55 + Math.random() * 0.55
+          );
+        }
+
+        spawnFloatingText(
+          player.x,
+          player.y - 36 * player.scale,
+          `EVOLVED LVL ${player.level}! +1 PROBOSCIS`,
+          '#fde047',
+          1.35
+        );
+      }
+
+      function grantXp(amount, sourceX = player.x, sourceY = player.y) {
+        const mult = state.combo;
+        const gained = Math.max(1, Math.round(amount * mult));
+        player.xp += gained;
+        state.combo = Math.min(4.0, +(state.combo + 0.08).toFixed(2));
+        state.comboTimer = 3.2;
+
+        if (gained >= 15) {
+          spawnFloatingText(sourceX, sourceY - 12, `+${gained} XP`, '#58ff9c', 0.9);
+        }
+
+        let leveledUp = false;
+        while (player.xp >= player.xpToNext) {
+          player.xp -= player.xpToNext;
+          player.level += 1;
+          player.xpToNext = computeXpRequirement(player.level);
+          leveledUp = true;
+
+          // Grow proboscises, legs, reach, and size every level
+          player.proboscisCount = Math.min(14, player.proboscisCount + 1);
+          if (player.level % 2 === 0) {
+            player.legCount = Math.min(18, player.legCount + 2);
+          }
+          player.targetScale = Math.min(2.65, 1.0 + (player.level - 1) * 0.075);
+          player.siphonRange = Math.min(340, 175 + (player.level - 1) * 11);
+          player.siphonPower = 46 + (player.level - 1) * 9;
+        }
+
+        if (leveledUp) {
+          triggerEvolutionExplosion(player.level % 5 === 0);
+        }
+      }
+
+      function spawnPreyInZone() {
+        const zone = getZoneForDistance(state.distance);
+        const typeKey = zone.preyTypes[Math.floor(Math.random() * zone.preyTypes.length)];
+        const spec = PREY_SPECS[typeKey];
+        const distScale = 1 + state.distance / 2200;
+
+        // Spawn ahead/around right side and edges so forward invasion always has rich prey
+        const fromRight = Math.random() < 0.68;
+        const x = fromRight ? width + spec.radius + Math.random() * 90 : Math.random() * width;
+        const y = fromRight
+          ? 85 + Math.random() * Math.max(120, height - 165)
+          : (Math.random() < 0.5 ? -spec.radius : height + spec.radius);
+
+        const maxHp = Math.round(spec.hp * distScale);
+        preyEntities.push({
+          type: typeKey,
+          label: spec.label,
+          x,
+          y,
+          vx: fromRight ? -(spec.speed * (0.75 + Math.random() * 0.55)) : (Math.random() - 0.5) * spec.speed,
+          vy: (Math.random() - 0.5) * spec.speed * 0.7,
+          radius: spec.radius,
+          hp: maxHp,
+          maxHp,
+          xp: Math.round(spec.xp * (1 + state.distance / 3200)),
+          color: spec.color,
+          ring: spec.ring,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function seedInitialPrey() {
+        preyEntities.length = 0;
+        for (let i = 0; i < 24; i++) {
+          spawnPreyInZone();
+          preyEntities[i].x = width * 0.35 + Math.random() * (width * 0.68);
+        }
+      }
+
+      // =======================================================================
+      // 4. CONTROLS (KEYBOARD, POINTER & SIM SPEED 1x / 3x / 5x / 10x)
+      // =======================================================================
+      const keys = Object.create(null);
+      let pointerActive = false;
+      let pointerTarget = { x: player.x, y: player.y };
+
+      function setSimSpeed(mult) {
+        state.simSpeed = mult;
+        document.querySelectorAll('.speed-btn').forEach((btn) => {
+          const val = Number(btn.dataset.speed);
+          btn.classList.toggle('active', val === mult);
+        });
+      }
+
+      document.querySelectorAll('.speed-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sound.ensureContext();
+          setSimSpeed(Number(btn.dataset.speed));
+        });
+      });
+
+      const btnAuto = document.getElementById('btn-auto');
+      function syncAutoUi() {
+        btnAuto.textContent = state.autoPilot ? 'AUTO: ON [T]' : 'AUTO: OFF [T]';
+      }
+      btnAuto.addEventListener('click', () => {
+        state.autoPilot = !state.autoPilot;
+        syncAutoUi();
+      });
+
+      const btnSound = document.getElementById('btn-sound');
+      btnSound.addEventListener('click', () => {
+        const on = sound.toggle();
+        btnSound.textContent = on ? 'SFX: ON [M]' : 'SFX: OFF [M]';
+      });
+
+      document.getElementById('btn-start').addEventListener('click', () => {
+        sound.ensureContext();
+        state.started = true;
+        document.getElementById('start-overlay').classList.add('hidden');
+        seedInitialPrey();
+        triggerEvolutionExplosion(false);
+      });
+
+      function triggerSurgeDash() {
+        if (player.dashCooldown > 0) return;
+        player.dashCooldown = 0.85;
+        const dirX = Math.cos(player.angle);
+        const dirY = Math.sin(player.angle);
+        player.vx += dirX * 420;
+        player.vy += dirY * 420;
+        sound.playDash();
+        spawnShockwave(player.x, player.y, 95, '#22d3ee', 3);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+        if (k === '1') setSimSpeed(1);
+        if (k === '3') setSimSpeed(3);
+        if (k === '5') setSimSpeed(5);
+        if (k === '0') setSimSpeed(10);
+        if (k === 't') {
+          state.autoPilot = !state.autoPilot;
+          syncAutoUi();
+        }
+        if (k === 'm') {
+          const on = sound.toggle();
+          btnSound.textContent = on ? 'SFX: ON [M]' : 'SFX: OFF [M]';
+        }
+        if (e.code === 'Space') {
+          e.preventDefault();
+          triggerSurgeDash();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.key.toLowerCase()] = false;
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        sound.ensureContext();
+        pointerActive = true;
+        pointerTarget.x = e.clientX;
+        pointerTarget.y = e.clientY;
+        state.autoPilot = false;
+        syncAutoUi();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!pointerActive) return;
+        pointerTarget.x = e.clientX;
+        pointerTarget.y = e.clientY;
+      });
+
+      window.addEventListener('pointerup', () => {
+        pointerActive = false;
+      });
+
+      // =======================================================================
+      // 5. SIMULATION STEP (MULTI-PROBOSCIS LATCHING, ZONES & PROGRESSION)
+      // =======================================================================
+      function stepSimulation(dt, elapsed) {
+        if (!state.started) {
+          player.x = width * 0.28 + Math.cos(elapsed * 0.7) * 28;
+          player.y = height * 0.56 + Math.sin(elapsed * 1.1) * 20;
+          player.angle = Math.sin(elapsed * 0.6) * 0.22;
+          player.stridePhase += dt * 4;
+          return;
+        }
+
+        player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+        state.comboTimer = Math.max(0, state.comboTimer - dt);
+        if (state.comboTimer <= 0) state.combo = 1.0;
+
+        state.shakeTime = Math.max(0, state.shakeTime - dt);
+        state.flashAlpha = Math.max(0, state.flashAlpha - dt * 0.9);
+
+        // Smooth scale growth
+        player.scale += (player.targetScale - player.scale) * Math.min(1, dt * 6);
+
+        // Movement input or smart auto-pilot toward prey clusters
+        let moveX = 0;
+        let moveY = 0;
+        if (keys['w'] || keys['arrowup']) moveY -= 1;
+        if (keys['s'] || keys['arrowdown']) moveY += 1;
+        if (keys['a'] || keys['arrowleft']) moveX -= 1;
+        if (keys['d'] || keys['arrowright']) moveX += 1;
+
+        if (moveX !== 0 || moveY !== 0) {
+          state.autoPilot = false;
+          syncAutoUi();
+          const len = Math.hypot(moveX, moveY);
+          moveX /= len;
+          moveY /= len;
+        } else if (pointerActive) {
+          const dx = pointerTarget.x - player.x;
+          const dy = pointerTarget.y - player.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 10) {
+            moveX = dx / dist;
+            moveY = dy / dist;
+          }
+        } else if (state.autoPilot) {
+          // Seek nearest prey cluster while advancing rightward across invasion zones
+          let bestPrey = null;
+          let bestScore = Infinity;
+          for (const p of preyEntities) {
+            if (p.hp <= 0) continue;
+            const d = Math.hypot(p.x - player.x, p.y - player.y);
+            const score = d - (p.x > player.x ? 45 : 0);
+            if (score < bestScore) {
+              bestScore = score;
+              bestPrey = p;
+            }
+          }
+          if (bestPrey) {
+            const dx = bestPrey.x - player.x;
+            const dy = bestPrey.y - player.y;
+            const d = Math.max(1, Math.hypot(dx, dy));
+            const desiredDist = Math.max(35, player.siphonRange * 0.58);
+            if (d > desiredDist) {
+              moveX = dx / d;
+              moveY = dy / d;
+            } else {
+              // Gentle strafe / forward push
+              moveX = 0.35;
+              moveY = Math.sin(elapsed * 2.2) * 0.45;
+            }
+          } else {
+            moveX = 0.85;
+            moveY = Math.sin(elapsed * 1.4) * 0.35;
+          }
+        }
+
+        const baseAccel = 620 + player.level * 18;
+        player.vx = player.vx * Math.pow(0.04, dt) + moveX * baseAccel * dt;
+        player.vy = player.vy * Math.pow(0.04, dt) + moveY * baseAccel * dt;
+
+        player.x += player.vx * dt;
+        player.y += player.vy * dt;
+
+        const padX = Math.max(95, width * 0.14);
+        const padY = 115;
+        player.x = Math.max(padX, Math.min(width * 0.72, player.x));
+        player.y = Math.max(padY, Math.min(height - padY, player.y));
+
+        const speedNow = Math.hypot(player.vx, player.vy);
+        if (speedNow > 12) {
+          const desiredAngle = Math.atan2(player.vy, player.vx);
+          let diff = desiredAngle - player.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          player.angle += diff * Math.min(1, dt * 10);
+        } else {
+          player.angle += (0 - player.angle) * Math.min(1, dt * 4);
+        }
+
+        player.stridePhase += dt * (4.5 + speedNow * 0.035);
+
+        // Advance invasion distance (1x/3x/5x/10x scales dt automatically)
+        const forwardGain = (22 + speedNow * 0.14 + player.level * 1.6) * dt;
+        state.distance += forwardGain;
+
+        const zone = getZoneForDistance(state.distance);
+        if (zone.id !== state.currentZoneId) {
+          state.currentZoneId = zone.id;
+          sound.playZoneInvasion(zone.id);
+          triggerEvolutionExplosion(true);
+          spawnFloatingText(width * 0.5, height * 0.34, `INVADING: ${zone.badge}!`, zone.accent, 1.55);
+        }
+
+        // Scroll background & prey leftward relative to invasion advance
+        const scrollSpeed = 85 + speedNow * 0.45;
+        for (const prop of bgProps) {
+          prop.x -= scrollSpeed * dt * (0.45 + prop.kind * 0.25);
+          if (prop.x < -140) {
+            prop.x = width + 140;
+            prop.y = 60 + Math.random() * Math.max(120, height - 120);
+          }
+        }
+
+        // Spawn prey at a brisk rate scaled by sim speed
+        state.spawnTimer -= dt;
+        const targetCount = Math.min(46, 22 + Math.floor(player.level * 0.7));
+        while (state.spawnTimer <= 0 || preyEntities.length < targetCount) {
+          spawnPreyInZone();
+          state.spawnTimer = Math.max(0.14, 0.48 - player.level * 0.012);
+        }
+
+        // Update prey positions
+        for (let i = preyEntities.length - 1; i >= 0; i--) {
+          const p = preyEntities[i];
+          p.phase += dt * 4.5;
+          p.x += (p.vx - scrollSpeed * 0.35) * dt;
+          p.y += (p.vy + Math.sin(p.phase) * 26) * dt;
+
+          if (p.y < 85) {
+            p.y = 85;
+            p.vy = Math.abs(p.vy);
+          } else if (p.y > height - 95) {
+            p.y = height - 95;
+            p.vy = -Math.abs(p.vy);
+          }
+
+          if (p.x < -p.radius - 60 || p.hp <= 0) {
+            preyEntities.splice(i, 1);
+          }
+        }
+
+        // MULTI-PROBOSCIS SIMULTANEOUS LATCHING & DRAINING
+        const candidates = preyEntities
+          .filter((p) => p.hp > 0)
+          .map((p) => ({
+            prey: p,
+            dist: Math.hypot(p.x - player.x, p.y - player.y)
+          }))
+          .filter((item) => item.dist <= player.siphonRange + item.prey.radius)
+          .sort((a, b) => a.dist - b.dist);
+
+        player.latches.length = 0;
+        const maxLatches = Math.min(player.proboscisCount, candidates.length);
+        for (let i = 0; i < maxLatches; i++) {
+          const item = candidates[i];
+          const spreadIdx = i - (maxLatches - 1) * 0.5;
+          const angleOffset = spreadIdx * 0.24;
+          player.latches.push({
+            prey: item.prey,
+            angleOffset
+          });
+        }
+
+        if (player.latches.length > 0) {
+          const perProboscisDps = player.siphonPower * (1 + (player.latches.length - 1) * 0.08);
+          for (const latch of player.latches) {
+            const p = latch.prey;
+            if (p.hp <= 0) continue;
+            const dmg = perProboscisDps * dt;
+            p.hp -= dmg;
+
+            // Pull prey gently toward player while draining
+            const dx = player.x - p.x;
+            const dy = player.y - p.y;
+            const d = Math.max(1, Math.hypot(dx, dy));
+            p.x += (dx / d) * 34 * dt;
+            p.y += (dy / d) * 34 * dt;
+
+            // Siphon stream particles
+            if (Math.random() < Math.min(0.95, dt * 28)) {
+              const t = Math.random();
+              spawnParticle(
+                p.x + (player.x - p.x) * t,
+                p.y + (player.y - p.y) * t,
+                (player.x - p.x) * 2.2,
+                (player.y - p.y) * 2.2,
+                p.color,
+                2.5 + Math.random() * 2.5,
+                0.28
+              );
+            }
+
+            if (p.hp <= 0) {
+              state.eatenCount += 1;
+              sound.playConsumePop(p.xp);
+              spawnShockwave(p.x, p.y, p.radius * 2.4, p.color, 3);
+              for (let k = 0; k < 12; k++) {
+                const a = (k / 12) * Math.PI * 2;
+                const s = 45 + Math.random() * 110;
+                spawnParticle(p.x, p.y, Math.cos(a) * s, Math.sin(a) * s, p.color, 3.5, 0.45);
+              }
+              grantXp(p.xp, p.x, p.y);
+            }
+          }
+          sound.playSiphonTick(player.latches.length, state.combo);
+        }
+
+        // Update visual effects
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.life -= dt;
+          const prog = 1 - Math.max(0, sw.life / sw.maxLife);
+          sw.radius = 12 + (sw.maxRadius - 12) * (1 - Math.pow(1 - prog, 2.5));
+          if (sw.life <= 0) shockwaves.splice(i, 1);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.life -= dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= Math.pow(0.18, dt);
+          pt.vy *= Math.pow(0.18, dt);
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.life -= dt;
+          ft.y += ft.vy * dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+      }
+
+      // =======================================================================
+      // 6. RENDERING (DYNAMIC ZONES, PREY, MULTI-PROBOSCIS & CREATURE)
+      // =======================================================================
+      function drawBackdrop(zone, elapsed) {
+        const grad = ctx.createLinearGradient(0, 0, 0, height);
+        grad.addColorStop(0, zone.topColor);
+        grad.addColorStop(0.68, zone.midColor);
+        grad.addColorStop(1, zone.botColor);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        const groundY = height - 68;
+
+        for (const prop of bgProps) {
+          const px = prop.x;
+          if (zone.id === 'ABYSS') {
+            // Kelp / coral silhouettes
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
+            ctx.lineWidth = Math.max(3, prop.size * 0.08);
+            ctx.beginPath();
+            ctx.moveTo(px, groundY);
+            ctx.quadraticCurveTo(
+              px + Math.sin(elapsed * 1.6 + prop.y) * 18,
+              groundY - prop.size * 0.6,
+              px + Math.cos(elapsed * 1.3 + prop.y) * 24,
+              groundY - prop.size * 1.2
+            );
+            ctx.stroke();
+          } else if (zone.id === 'BEACH') {
+            // Coastal umbrellas / dunes
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+            ctx.beginPath();
+            ctx.arc(px, groundY, prop.size * 0.55, Math.PI, 0);
+            ctx.fill();
+          } else if (zone.id === 'CITY') {
+            // Mid-rise city blocks
+            const bh = prop.size * 1.6;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+            ctx.fillRect(px, groundY - bh, prop.size * 0.72, bh);
+            ctx.fillStyle = 'rgba(251, 113, 133, 0.22)';
+            ctx.fillRect(px + 6, groundY - bh + 10, 6, 10);
+          } else {
+            // Towering skyscrapers
+            const th = prop.size * 3.1;
+            ctx.fillStyle = 'rgba(24, 16, 46, 0.78)';
+            ctx.fillRect(px, groundY - th, prop.size * 0.62, th);
+            ctx.strokeStyle = 'rgba(192, 132, 252, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(px, groundY - th, prop.size * 0.62, th);
+          }
+        }
+
+        // Ground / seabed / street / rooftop surface
+        ctx.fillStyle = zone.botColor;
+        ctx.fillRect(0, groundY, width, height - groundY);
+        ctx.strokeStyle = zone.accent;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(width, groundY);
+        ctx.stroke();
+      }
+
+      function drawPrey(p) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        // Soft aura ring
+        ctx.strokeStyle = p.ring;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 4 + Math.sin(p.phase) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = p.color;
+        if (p.type === 'dart_fish' || p.type === 'shore_skimmer') {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.radius * 1.35, p.radius * 0.75, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.type === 'street_bot' || p.type === 'armored_cab' || p.type === 'spire_turret') {
+          ctx.beginPath();
+          ctx.roundRect(-p.radius, -p.radius * 0.8, p.radius * 2, p.radius * 1.6, 6);
+          ctx.fill();
+        } else if (p.type === 'sky_blimp' || p.type === 'mega_titan') {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.radius * 1.45, p.radius * 0.9, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Mini HP bar when damaged
+        if (p.hp < p.maxHp) {
+          const bw = p.radius * 2;
+          const pct = Math.max(0, p.hp / p.maxHp);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+          ctx.fillRect(-bw * 0.5, -p.radius - 11, bw, 4);
+          ctx.fillStyle = '#34d399';
+          ctx.fillRect(-bw * 0.5, -p.radius - 11, bw * pct, 4);
+        }
+
+        ctx.restore();
+      }
+
+      function drawMultiProboscisCreature(elapsed) {
+        const s = player.scale;
+
+        // Siphon range subtle indicator
+        ctx.save();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.16)';
+        ctx.setLineDash([6, 6]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.siphonRange, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Draw active latched multi-proboscis beams & tubes first
+        for (let i = 0; i < player.proboscisCount; i++) {
+          const latch = player.latches[i];
+          const fanSpread = (i - (player.proboscisCount - 1) * 0.5) * 0.19;
+          const baseAng = player.angle + fanSpread;
+          const rootX = player.x + Math.cos(baseAng) * 16 * s;
+          const rootY = player.y + Math.sin(baseAng) * 16 * s;
+
+          let tipX = rootX + Math.cos(baseAng) * 32 * s;
+          let tipY = rootY + Math.sin(baseAng) * 32 * s;
+
+          if (latch && latch.prey && latch.prey.hp > 0) {
+            tipX = latch.prey.x;
+            tipY = latch.prey.y;
+
+            // Glowing siphon energy tether
+            ctx.save();
+            ctx.strokeStyle = latch.prey.color;
+            ctx.globalAlpha = 0.72;
+            ctx.lineWidth = Math.max(2.5, 4.5 * s);
+            ctx.beginPath();
+            ctx.moveTo(tipX, tipY);
+            const midX = (rootX + tipX) * 0.5 + Math.sin(elapsed * 22 + i) * 10;
+            const midY = (rootY + tipY) * 0.5 + Math.cos(elapsed * 22 + i) * 10;
+            ctx.quadraticCurveTo(midX, midY, rootX, rootY);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Muscular proboscis tube
+          ctx.save();
+          ctx.strokeStyle = latch ? '#58ff9c' : '#22d3ee';
+          ctx.lineWidth = Math.max(3, 5.2 * s);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(rootX, rootY);
+          ctx.lineTo(tipX, tipY);
+          ctx.stroke();
+
+          ctx.fillStyle = latch ? '#fde047' : '#a5f3fc';
+          ctx.beginPath();
+          ctx.arc(tipX, tipY, Math.max(3, 4.5 * s), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Draw articulated Pycnogonida legs
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.rotate(player.angle);
+
+        const pairs = Math.floor(player.legCount / 2);
+        for (let p = 0; p < pairs; p++) {
+          const zFrac = pairs === 1 ? 0 : (p / (pairs - 1)) * 2 - 1;
+          const anchorX = -zFrac * 18 * s;
+
+          for (const side of [-1, 1]) {
+            const phase = player.stridePhase + p * 0.9 + (side > 0 ? 0 : Math.PI);
+            const swing = Math.sin(phase) * 11 * s;
+            const lift = Math.max(0, Math.cos(phase)) * 8 * s;
+
+            const kneeX = anchorX + swing * 0.6;
+            const kneeY = side * (26 * s - lift * 0.5);
+            const footX = anchorX + swing;
+            const footY = side * (46 * s - lift);
+
+            ctx.strokeStyle = '#67e8f9';
+            ctx.lineWidth = Math.max(2.5, 4.2 * s);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(anchorX, side * 8 * s);
+            ctx.lineTo(kneeX, kneeY);
+            ctx.lineTo(footX, footY);
+            ctx.stroke();
+          }
+        }
+
+        // Central segmented trunk & glowing biomass core
+        ctx.fillStyle = '#0e7490';
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 24 * s, 12 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const fillRatio = Math.max(0.15, player.xp / Math.max(1, player.xpToNext));
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath();
+        ctx.ellipse(-2 * s, 0, 14 * s * fillRatio, 6.5 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function renderScene(elapsed) {
+        const zone = getZoneForDistance(state.distance);
+        ctx.save();
+
+        if (state.shakeTime > 0) {
+          const mag = state.shakeMagnitude * (state.shakeTime / 0.55);
+          ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+        }
+
+        drawBackdrop(zone, elapsed);
+
+        for (const p of preyEntities) {
+          drawPrey(p);
+        }
+
+        drawMultiProboscisCreature(elapsed);
+
+        for (const sw of shockwaves) {
+          const alpha = Math.max(0, sw.life / sw.maxLife);
+          ctx.save();
+          ctx.strokeStyle = sw.color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = sw.lineWidth * alpha;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const pt of particles) {
+          const alpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.save();
+          ctx.fillStyle = pt.color;
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size * alpha, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const ft of floatingTexts) {
+          const alpha = Math.min(1, Math.max(0, (ft.life / ft.maxLife) * 1.4));
+          ctx.save();
+          ctx.font = `900 ${Math.round(14 * ft.scale)}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillStyle = ft.color;
+          ctx.globalAlpha = alpha;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+
+        if (state.flashAlpha > 0) {
+          ctx.fillStyle = state.flashColor;
+          ctx.globalAlpha = state.flashAlpha;
+          ctx.fillRect(0, 0, width, height);
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+      }
+
+      // =======================================================================
+      // 7. HUD SYNCHRONIZATION & MAIN LOOP
+      // =======================================================================
+      const elZoneBadge = document.getElementById('zone-badge');
+      const elLvlBadge = document.getElementById('lvl-badge');
+      const elDistReadout = document.getElementById('dist-readout');
+      const elZoneBar = document.getElementById('zone-progress-bar');
+      const elZoneNextLabel = document.getElementById('zone-next-label');
+      const elStatProb = document.getElementById('stat-prob');
+      const elStatLegs = document.getElementById('stat-legs');
+      const elStatEaten = document.getElementById('stat-eaten');
+      const elXpReadout = document.getElementById('xp-readout');
+      const elXpBar = document.getElementById('xp-bar');
+      const elActiveLatch = document.getElementById('active-latch-label');
+      const elCombo = document.getElementById('combo-label');
+
+      function syncHud() {
+        const zone = getZoneForDistance(state.distance);
+        elZoneBadge.textContent = zone.badge;
+        elLvlBadge.textContent = `LVL ${player.level}`;
+        elDistReadout.textContent = `${Math.floor(state.distance).toLocaleString()} m`;
+
+        if (zone.nextDist) {
+          const span = zone.nextDist - zone.minDist;
+          const pct = Math.max(0, Math.min(100, ((state.distance - zone.minDist) / span) * 100));
+          elZoneBar.style.width = `${pct.toFixed(1)}%`;
+          elZoneNextLabel.innerHTML = `<span>${zone.nextLabel}</span><span>${zone.nextDist} m</span>`;
+        } else {
+          elZoneBar.style.width = '100%';
+          elZoneNextLabel.innerHTML = `<span>${zone.nextLabel}</span><span>∞</span>`;
+        }
+
+        elStatProb.textContent = String(player.proboscisCount);
+        elStatLegs.textContent = String(player.legCount);
+        elStatEaten.textContent = state.eatenCount.toLocaleString();
+
+        const xpPct = Math.max(0, Math.min(100, (player.xp / Math.max(1, player.xpToNext)) * 100));
+        elXpReadout.textContent = `${player.xp.toLocaleString()} / ${player.xpToNext.toLocaleString()} XP`;
+        elXpBar.style.width = `${xpPct.toFixed(1)}%`;
+
+        elActiveLatch.textContent = `Latched: ${player.latches.length} / ${player.proboscisCount} Proboscises`;
+        elCombo.textContent = `Streak ×${state.combo.toFixed(2)}`;
+      }
+
+      let lastFrameTime = performance.now();
+      let startClock = performance.now();
+
+      function loop(now) {
+        requestAnimationFrame(loop);
+        const rawDt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+        const elapsed = (now - startClock) / 1000;
+
+        // 1x, 3x, 5x, 10x speed multiplier applied smoothly in sub-steps
+        const totalSimDt = rawDt * (state.started ? state.simSpeed : 1);
+        const subSteps = state.simSpeed >= 5 ? 4 : 2;
+        const stepDt = totalSimDt / subSteps;
+        for (let s = 0; s < subSteps; s++) {
+          stepSimulation(stepDt, elapsed + s * stepDt);
+        }
+
+        renderScene(elapsed);
+        syncHud();
+      }
+
+      seedInitialPrey();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
